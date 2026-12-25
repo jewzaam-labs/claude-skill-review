@@ -12,11 +12,14 @@ Intermediate JSON in the pipeline carries no severity labels and no IDs.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS_DIR = REPO_ROOT / "schemas"
+
+_SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
 
 BUCKET_PREFIX = {
     "critical": "C",
@@ -226,6 +229,16 @@ def main(argv: list[str]) -> int:
         help="optional slug appended to filenames (PR number, theme, etc.)",
     )
     args = parser.parse_args(argv)
+
+    for label, value in (
+        ("--project-name", args.project_name),
+        ("--scope-slug", args.scope_slug),
+    ):
+        if value and (not _SAFE_NAME.fullmatch(value) or ".." in value):
+            print(
+                f"error: {label} must match [A-Za-z0-9._-]+ without ..", file=sys.stderr
+            )
+            return 2
 
     with args.input.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
